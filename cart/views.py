@@ -1,0 +1,172 @@
+from django.shortcuts import render,redirect
+from products.models import Product
+from cart.models import Order,OrderItem
+from django.contrib.auth.decorators import login_required
+from decimal import Decimal
+from django.contrib.auth.forms import UserCreationForm
+# Create your views here.
+
+def add_to_cart(request, product_id):
+    product = Product.objects.get(id=product_id)
+
+    cart = request.session.get('cart', {})
+    product_id = str(product_id)
+
+    current_quantity = cart.get(product_id, 0)
+
+    if current_quantity >= product.stock:
+        return redirect('product_list')
+
+    cart[product_id] = current_quantity + 1
+
+    request.session['cart'] = cart
+
+    return redirect('product_list')
+
+def view_cart(request):
+    cart =  request.session.get('cart',{})
+    cart_items = []
+    total = 0
+
+    for product_id,quantity in cart.items():
+        product = Product.objects.get(id=product_id)
+
+        subtotal = product.price * quantity
+        total += subtotal
+
+        cart_items.append({
+            'product' : product,
+            'quantity' : quantity,
+            'subtotal' : subtotal
+        })
+
+    context = {
+        'cart_items' : cart_items,
+        'total' : total,
+    }
+    return render(request,'cart.html',context)
+
+
+def remove_from_cart(request,product_id):
+    cart = request.session.get('cart',{})
+    product_id = str(product_id)
+    if product_id in cart:
+        del cart[product_id]
+    request.session['cart'] = cart
+    return redirect('view_cart')
+
+
+def update_quantity(request,product_id):
+    cart = request.session.get('cart',{})
+
+    product_id = str(product_id)
+    action = request.POST.get('action')
+
+    if product_id in cart:
+        if action == 'increase':
+            cart[product_id] += 1
+        elif action == 'decrease':
+            cart[product_id] -= 1
+
+            if cart[product_id] <= 0:
+                del cart[product_id]
+
+    request.session['cart'] = cart
+    return redirect('view_cart')
+
+
+
+@login_required
+def checkout(request):
+
+    cart = request.session.get('cart', {})
+
+    if not cart:
+        return redirect('view_cart')
+
+    # Display checkout form
+    if request.method == 'GET':
+        return render(request, 'checkout.html')
+
+    if request.method == 'POST':
+
+        # Check available stock
+        for product_id, quantity in cart.items():
+            product = Product.objects.get(id=product_id)
+
+            if quantity > product.stock:
+                return render(request, 'cart.html', {
+                    'error': f'Only {product.stock} units of {product.name} are available.'
+                })
+
+        # Get delivery details
+        customer_name = request.POST.get('customer_name')
+        phone_number = request.POST.get('phone_number')
+        delivery_address = request.POST.get('delivery_address')
+        city = request.POST.get('city')
+        pincode = request.POST.get('pincode')
+
+        # Calculate total
+        total = Decimal('0.00')
+
+        for product_id, quantity in cart.items():
+            product = Product.objects.get(id=product_id)
+            total += product.price * quantity
+
+        # Create order
+        order = Order.objects.create(
+            user=request.user,
+            total_price=total,
+            customer_name=customer_name,
+            phone_number=phone_number,
+            delivery_address=delivery_address,
+            city=city,
+            pincode=pincode
+        )
+
+        # Create order items and update stock
+        for product_id, quantity in cart.items():
+            product = Product.objects.get(id=product_id)
+
+            OrderItem.objects.create(
+                order=order,
+                product=product,
+                quantity=quantity,
+                price=product.price
+            )
+
+            product.stock -= quantity
+            product.save()
+
+        request.session['cart'] = {}
+
+        return render(request, 'order_success.html', {
+            'order': order
+        })
+
+    return redirect('view_cart')
+
+
+def register(request):
+
+    if request.method == 'POST':
+        form = UserCreationForm(request.POST)
+
+        if form.is_valid():
+            form.save()
+            return redirect('login')
+
+    else:
+        form = UserCreationForm()
+
+    return render(request, 'register.html', {'form': form})
+
+
+@login_required
+def order_history(request):
+
+    orders = Order.objects.filter(
+        user=request.user
+    ).order_by('-created_at')
+
+    return render(request,'order_history.html',{'orders': orders})
