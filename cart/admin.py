@@ -1,5 +1,5 @@
 from django.contrib import admin
-from cart.models import Order,OrderItem
+from cart.models import Order,OrderItem,Coupon
 
 # Register your models here.
 
@@ -13,3 +13,4 @@ class OrderAdmin(admin.ModelAdmin):
 
     
 admin.site.register(OrderItem)
+admin.site.register(Coupon)

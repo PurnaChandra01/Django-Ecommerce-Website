@@ -1,9 +1,11 @@
 from django.shortcuts import render,redirect
 from products.models import Product
-from cart.models import Order,OrderItem
+from cart.models import Order,OrderItem,Coupon
 from django.contrib.auth.decorators import login_required
 from decimal import Decimal
 from django.contrib.auth.forms import UserCreationForm
+from django.utils import timezone
+
 # Create your views here.
 
 def add_to_cart(request, product_id):
@@ -76,6 +78,7 @@ def update_quantity(request,product_id):
 
 
 
+
 @login_required
 def checkout(request):
 
@@ -113,10 +116,62 @@ def checkout(request):
             product = Product.objects.get(id=product_id)
             total += product.price * quantity
 
+        # Get coupon code
+        coupon_code = request.POST.get('coupon_code', '').strip()
+
+        applied_coupon = None
+        discount = Decimal('0.00')
+
+        error_message = None
+
+        # Validate coupon
+        if coupon_code:
+            try:
+                applied_coupon = Coupon.objects.get(
+                    code__iexact=coupon_code,
+                    active=True
+                )
+
+                current_time = timezone.now()
+
+                if not (applied_coupon.valid_from <= current_time <= applied_coupon.valid_to):
+                    applied_coupon = None
+                    error_message = "This coupon has expired or is not yet valid."
+
+                elif total < applied_coupon.minimum_order_amount:
+                    error_message = (
+                        f"Minimum order amount is ₹{applied_coupon.minimum_order_amount} "
+                        f"to use this coupon."
+                    )
+                    applied_coupon = None
+
+                else:
+                    discount = (
+                        total * Decimal(applied_coupon.discount_percentage)
+                        / Decimal('100')
+                    )
+
+            except Coupon.DoesNotExist:
+                applied_coupon = None
+                error_message = "Invalid coupon code."
+
+
+        # display coupon error and stop checkout
+        if error_message:
+            return render(request, 'checkout.html' , {
+                'error_message':error_message
+            })
+
+
+        # Calculate final amount
+        final_total = total - discount
+
         # Create order
         order = Order.objects.create(
             user=request.user,
-            total_price=total,
+            total_price=final_total,
+            coupon=applied_coupon,
+            discount_amount=discount,
             customer_name=customer_name,
             phone_number=phone_number,
             delivery_address=delivery_address,
@@ -138,6 +193,7 @@ def checkout(request):
             product.stock -= quantity
             product.save()
 
+        # Clear cart
         request.session['cart'] = {}
 
         return render(request, 'order_success.html', {

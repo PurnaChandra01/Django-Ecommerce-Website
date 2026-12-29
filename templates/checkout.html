@@ -22,6 +22,13 @@
 
             <h2 class="mb-4">Delivery Details</h2>
 
+            {% if error_message %}
+                <div class="alert alert-danger">
+                    {{ error_message }}
+                </div>
+            {% endif %}
+
+            
             <form method="POST" action="{% url 'checkout' %}">
                 {% csrf_token %}
 
@@ -48,6 +55,16 @@
                 <div class="mb-3">
                     <label class="form-label">PIN Code</label>
                     <input type="text" name="pincode" class="form-control" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Coupon Code (Optional)</label>
+                    <input
+                        type="text"
+                        name="coupon_code"
+                        class="form-control"
+                        placeholder="Enter coupon code (e.g. SAVE10)"
+                    >
                 </div>
 
                 <button type="submit" class="btn btn-success">

@@ -26,7 +26,34 @@
 
                 <h4>Order ID: {{ order.id }}</h4>
 
-                <h4>Total Amount: ₹{{ order.total_price }}</h4>
+                <div class="card bg-light mt-3 p-3">
+                
+                    <h5 class="mb-3">Price Summary</h5>
+                
+                    <p>
+                        <strong>Original Amount:</strong>
+                        ₹{{ order.total_price|add:order.discount_amount }}
+                    </p>
+                
+                    {% if order.coupon %}
+                        <p>
+                            <strong>Coupon Applied:</strong>
+                            {{ order.coupon.code }}
+                        </p>
+                    
+                        <p class="text-success">
+                            <strong>Discount:</strong>
+                            - ₹{{ order.discount_amount }}
+                        </p>
+                    {% endif %}
+                    
+                    <hr>
+                    
+                    <h4 class="text-success">
+                        Final Amount: ₹{{ order.total_price }}
+                    </h4>
+                
+                </div>
 
                 <span class="badge bg-warning text-dark">
                     {{ order.get_status_display }}
