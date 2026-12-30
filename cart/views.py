@@ -96,10 +96,27 @@ def checkout(request):
         # Check available stock
         for product_id, quantity in cart.items():
             product = Product.objects.get(id=product_id)
-
-            if quantity > product.stock:
+        
+            if int(quantity) > product.stock:
+            
+                cart_items = []
+                total = Decimal('0.00')
+        
+                for pid, qty in cart.items():
+                    cart_product = Product.objects.get(id=pid)
+        
+                    cart_items.append({
+                        'product': cart_product,
+                        'quantity': qty,
+                        'subtotal': cart_product.price * qty
+                    })
+        
+                    total += cart_product.price * qty
+        
                 return render(request, 'cart.html', {
-                    'error': f'Only {product.stock} units of {product.name} are available.'
+                    'error': f'Order not placed! Only {product.stock} unit(s) of {product.name} are currently available. Please update your cart quantity and try again.',
+                    'cart_items': cart_items,
+                    'total': total
                 })
 
         # Get delivery details
@@ -108,6 +125,39 @@ def checkout(request):
         delivery_address = request.POST.get('delivery_address')
         city = request.POST.get('city')
         pincode = request.POST.get('pincode')
+
+        #validate delivery address
+        if not delivery_address.strip() or len(delivery_address.strip()) < 10:
+            return render(request, 'checkout.html', {
+                'error_message' : "Please enter a valid delivery address (at least 10 characters)."
+            })
+
+
+        #validate city
+        if not city.strip() or not city.replace(' ','').isalpha():
+            return render(request, 'checkout.html',{
+                'error_message' : 'Please enter a valid city name.'
+            })
+
+        #validate customer name
+        if not customer_name.strip() or not customer_name.replace(' ', '').isalpha():
+            return render(request,'checkout.html',{
+                'error_message' : 'Please enter a valid customer name.'
+            })
+
+
+        #validate phone number
+        if not phone_number.isdigit() or len(phone_number) != 10:
+            return render(request, 'checkout.html', {
+                'error_message' : 'Please enter a valid 10 digit phone number.'
+            })
+
+        #validate PIN code
+        if not pincode.isdigit() or len(pincode) != 6:
+            return render(request, 'checkout.html', {
+                'error_message' : 'Please enter a valid 6 digit PIN code.'
+            })
+
 
         # Calculate total
         total = Decimal('0.00')
