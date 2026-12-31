@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from decimal import Decimal
 from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
+from django.contrib import messages
 
 # Create your views here.
 
@@ -58,22 +59,37 @@ def remove_from_cart(request,product_id):
     return redirect('view_cart')
 
 
-def update_quantity(request,product_id):
-    cart = request.session.get('cart',{})
+def update_quantity(request, product_id):
+
+    cart = request.session.get('cart', {})
 
     product_id = str(product_id)
     action = request.POST.get('action')
 
     if product_id in cart:
+
         if action == 'increase':
-            cart[product_id] += 1
+
+            product = Product.objects.get(id=product_id)
+
+            if cart[product_id] < product.stock:
+                cart[product_id] += 1
+
+            else:
+                messages.warning(
+                    request,
+                    f'Only {product.stock} units of {product.name} are available.'
+                )
+
         elif action == 'decrease':
+
             cart[product_id] -= 1
 
             if cart[product_id] <= 0:
                 del cart[product_id]
 
     request.session['cart'] = cart
+
     return redirect('view_cart')
 
 

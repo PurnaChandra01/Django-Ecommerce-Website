@@ -27,6 +27,14 @@
             </div>
         {% endif %}
 
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-warning">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
         <h2 class="mb-4">My Shopping Cart</h2>
 
         {% if cart_items %}
